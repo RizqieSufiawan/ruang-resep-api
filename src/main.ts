@@ -5,7 +5,8 @@ import helmetModule from 'helmet';
 import { AppModule } from './app.module.js';
 
 async function bootstrap() {
-  const app = await NestFactory.create(AppModule);
+  console.info('[startup] Creating Nest application');
+  const app = await NestFactory.create(AppModule, { abortOnError: false });
   // Some Node loaders wrap the ESM default export in a module namespace.
   const helmet = typeof helmetModule === 'function' ? helmetModule : Reflect.get(helmetModule, 'default');
   if (typeof helmet !== 'function') throw new TypeError('Invalid Helmet export');
@@ -17,6 +18,14 @@ async function bootstrap() {
   app.useGlobalPipes(new ValidationPipe({ whitelist: true }));
 
   const port = process.env.PORT ?? 3001;
+  console.info('[startup] Initializing HTTP server');
   await app.listen(port);
+  console.info('[startup] HTTP server ready');
 }
-await bootstrap();
+
+// Let the runtime finish loading this module while Nest initializes.
+bootstrap().catch((error: unknown) => {
+  const name = error instanceof Error ? error.name : 'UnknownError';
+  console.error('[startup] Nest initialization failed', name);
+  throw new Error('Nest initialization failed: ' + name);
+});
